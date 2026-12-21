@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNation } from "@/lib/nation-context";
+import { useAuth } from "@/lib/auth-context";
 import { GovernanceModel } from "@/lib/types";
 import { X, Flag, Sparkles } from "lucide-react";
 
@@ -12,13 +13,20 @@ export function FoundNationModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { createNation } = useNation();
+  const { createNation, currentUser } = useNation();
+  const { user: authUser } = useAuth();
 
   const [name, setName] = useState("");
   const [emblem, setEmblem] = useState("");
   const [motto, setMotto] = useState("");
   const [description, setDescription] = useState("");
-  const [founderName, setFounderName] = useState("Tunde");
+  const [founderName, setFounderName] = useState(authUser?.name ?? currentUser.name);
+
+  useEffect(() => {
+    if (open) {
+      setFounderName(authUser?.name ?? currentUser.name);
+    }
+  }, [open, authUser?.name, currentUser.name]);
   const [currencyName, setCurrencyName] = useState("Civic Credits");
   const [currencySymbol, setCurrencySymbol] = useState("CIV");
   const [initialTreasury, setInitialTreasury] = useState("100000");

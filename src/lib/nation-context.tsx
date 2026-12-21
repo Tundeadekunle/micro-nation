@@ -21,6 +21,8 @@ import {
   todayIsoDate,
 } from "./repository";
 import { INITIAL_NATIONS } from "./seed";
+import { useAuth } from "./auth-context";
+import { AuthUser } from "./auth-types";
 
 interface CreateNationInput {
   name: string;
@@ -109,7 +111,13 @@ const AVATAR_PALETTE = [
   ["#f97316", "#fb923c"],
 ];
 
+function matchesAuthUser(citizen: Citizen, authUser: AuthUser): boolean {
+  if (citizen.userId && citizen.userId === authUser.id) return true;
+  return citizen.handle.toLowerCase() === authUser.handle.toLowerCase();
+}
+
 export function NationProvider({ children }: { children: React.ReactNode }) {
+  const { user: authUser } = useAuth();
   const [nations, setNations] = useState<Nation[]>(INITIAL_NATIONS);
   const [activeNationId, setActiveNationId] = useState<string>(INITIAL_NATIONS[0].id);
   const [hydrated, setHydrated] = useState(false);
@@ -128,6 +136,57 @@ export function NationProvider({ children }: { children: React.ReactNode }) {
     }
   }, [nations, hydrated]);
 
+  const rawActiveNation = useMemo(() => {
+    return nations.find((n) => n.id === activeNationId) ?? nations[0];
+  }, [nations, activeNationId]);
+
+  const isAuthUserEnrolled = useMemo(() => {
+    if (!authUser) return true;
+    return rawActiveNation.citizens.some((c) => matchesAuthUser(c, authUser));
+  }, [rawActiveNation, authUser]);
+
+  // Automatically enroll the signed-in user as a citizen if they are not yet in the active nation
+  useEffect(() => {
+    if (!hydrated || !authUser || isAuthUserEnrolled) return;
+    setNations((prev) => {
+      const targetNation = prev.find((n) => n.id === activeNationId) ?? prev[0];
+      if (!targetNation) return prev;
+      const alreadyCitizen = targetNation.citizens.some((c) =>
+        matchesAuthUser(c, authUser)
+      );
+      if (alreadyCitizen) return prev;
+
+      const starterPoints = 500;
+      const enrolledCitizen: Citizen = {
+        id: generateId("cit"),
+        userId: authUser.id,
+        name: authUser.name,
+        handle: authUser.handle,
+        avatarColor: authUser.avatarColor,
+        accentColor: authUser.accentColor,
+        role: "Citizen",
+        title: "Verified Citizen",
+        points: starterPoints,
+        reputation: 50,
+        joinedAt: todayIsoDate(),
+        district: "plaza",
+        statusMessage: `Exploring ${targetNation.name} as a verified citizen`,
+        isCurrentUser: true,
+      };
+
+      return prev.map((n) =>
+        n.id === targetNation.id
+          ? {
+              ...n,
+              totalCitizenCount: n.totalCitizenCount + 1,
+              onlineCount: n.onlineCount + 1,
+              citizens: [...n.citizens, enrolledCitizen],
+            }
+          : n
+      );
+    });
+  }, [hydrated, authUser, activeNationId, isAuthUserEnrolled]);
+
   const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => {
@@ -136,12 +195,39 @@ export function NationProvider({ children }: { children: React.ReactNode }) {
   };
 
   const activeNation = useMemo(() => {
-    return nations.find((n) => n.id === activeNationId) ?? nations[0];
-  }, [nations, activeNationId]);
+    if (!authUser) return rawActiveNation;
+    return {
+      ...rawActiveNation,
+      citizens: rawActiveNation.citizens.map((c) => ({
+        ...c,
+        isCurrentUser: matchesAuthUser(c, authUser),
+      })),
+    };
+  }, [rawActiveNation, authUser]);
 
   const currentUser = useMemo(() => {
+    if (authUser) {
+      const matched = activeNation.citizens.find((c) => matchesAuthUser(c, authUser));
+      if (matched) return matched;
+      return {
+        id: `pending-${authUser.id}`,
+        userId: authUser.id,
+        name: authUser.name,
+        handle: authUser.handle,
+        avatarColor: authUser.avatarColor,
+        accentColor: authUser.accentColor,
+        role: "Citizen" as const,
+        title: "Verified Citizen",
+        points: 500,
+        reputation: 50,
+        joinedAt: todayIsoDate(),
+        district: "plaza" as const,
+        statusMessage: `Exploring ${activeNation.name}`,
+        isCurrentUser: true,
+      };
+    }
     return activeNation.citizens.find((c) => c.isCurrentUser) ?? activeNation.citizens[0];
-  }, [activeNation]);
+  }, [activeNation, authUser]);
 
   const mutateActiveNation = (updater: (nation: Nation) => Nation) => {
     setNations((prev) =>
@@ -192,10 +278,13 @@ export function NationProvider({ children }: { children: React.ReactNode }) {
 
     const founder: Citizen = {
       id: founderId,
-      name: input.founderName.trim() || "Tunde",
-      handle: `@${(input.founderName.trim() || "founder").toLowerCase().replace(/\s+/g, "_")}`,
-      avatarColor: "#0ea5e9",
-      accentColor: "#38bdf8",
+      userId: authUser?.id,
+      name: input.founderName.trim() || authUser?.name || "Tunde",
+      handle:
+        authUser?.handle ||
+        `@${(input.founderName.trim() || "founder").toLowerCase().replace(/\s+/g, "_")}`,
+      avatarColor: authUser?.avatarColor || "#0ea5e9",
+      accentColor: authUser?.accentColor || "#38bdf8",
       role: "Founder",
       title: "Founding Chancellor",
       points: 5000,

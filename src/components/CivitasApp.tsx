@@ -2,7 +2,9 @@
 
 import React, { useState } from "react";
 import { useNation } from "@/lib/nation-context";
+import { useAuth } from "@/lib/auth-context";
 import { Citizen, DISTRICTS, DistrictId } from "@/lib/types";
+import { AuthGate } from "./AuthGate";
 import { IsometricCityCanvas } from "./IsometricCityCanvas";
 import { NationFeed } from "./NationFeed";
 import { FoundNationModal } from "./FoundNationModal";
@@ -18,6 +20,7 @@ import {
   Coins,
   Globe,
   Landmark,
+  LogOut,
   Plus,
   UserPlus,
   Users,
@@ -26,6 +29,7 @@ import {
 } from "lucide-react";
 
 export function CivitasApp() {
+  const { user, loading, signOut } = useAuth();
   const { nations, activeNation, currentUser, selectNation, toast } = useNation();
 
   const [activeDistrict, setActiveDistrict] = useState<DistrictId | null>(null);
@@ -37,6 +41,37 @@ export function CivitasApp() {
   );
   const [showNationMenu, setShowNationMenu] = useState(false);
   const [showFoundModal, setShowFoundModal] = useState(false);
+
+  const handleSignOut = async () => {
+    setActiveDistrict(null);
+    setShowNationMenu(false);
+    setShowFoundModal(false);
+    await signOut();
+  };
+
+  if (loading) {
+    return (
+      <main
+        className="flex h-screen w-screen items-center justify-center"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 44%, #fbf6ec 0%, #f1e7d5 58%, #e5d6be 100%)",
+        }}
+      >
+        <div
+          role="status"
+          className="civic-drawer-glass flex items-center gap-3 rounded-2xl border border-cyan-200 px-5 py-3.5 text-xs font-semibold text-stone-700 shadow-lg"
+        >
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-cyan-500" />
+          <span>Verifying Civic Passport...</span>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return <AuthGate />;
+  }
 
   const openDistrict = (district: DistrictId) => {
     setHighlightedCitizenId(null);
@@ -172,6 +207,40 @@ export function CivitasApp() {
             {activeNation.currencySymbol}
           </span>
         </button>
+
+        {/* Signed-in Citizen Passport & Sign Out Pill */}
+        <div
+          data-testid="user-account-pill"
+          className="flex items-center gap-2 rounded-full border border-stone-400/35 bg-[#fcf8f0]/92 py-1 pl-1.5 pr-2 shadow-md backdrop-blur-md"
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectCitizen(currentUser)}
+            className="flex items-center gap-1.5 rounded-full pr-1 text-left transition hover:opacity-85"
+            title={`Signed in as ${user.name} (${user.email})`}
+          >
+            <span
+              className="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white shadow-xs"
+              style={{ backgroundColor: user.avatarColor }}
+            >
+              {user.name.slice(0, 2).toUpperCase()}
+            </span>
+            <span className="hidden text-xs font-bold text-stone-800 sm:inline">
+              {user.name}
+            </span>
+          </button>
+          <span className="h-4 w-px bg-stone-300" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-stone-600 transition hover:bg-rose-100 hover:text-rose-700"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Sign Out</span>
+          </button>
+        </div>
       </div>
 
       {/* ==================== TOP-RIGHT TRANSLUCENT CYAN PILL NAV (REFERENCE STYLE) ==================== */}

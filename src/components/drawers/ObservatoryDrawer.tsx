@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNation } from "@/lib/nation-context";
 import {
   Landmark,
@@ -23,6 +23,14 @@ export function ObservatoryDrawer() {
   );
   const [amount, setAmount] = useState("1000");
   const [memo, setMemo] = useState("");
+
+  useEffect(() => {
+    if (!activeNation.citizens.some((c) => c.id === targetCitizenId)) {
+      setTargetCitizenId(
+        activeNation.citizens[1]?.id ?? activeNation.citizens[0]?.id ?? ""
+      );
+    }
+  }, [activeNation.id, activeNation.citizens, targetCitizenId]);
 
   const metrics = useMemo(() => {
     const citizenHeld = activeNation.citizens.reduce((s, c) => s + c.points, 0);

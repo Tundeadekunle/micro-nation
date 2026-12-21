@@ -22,9 +22,13 @@ export function LibraryDrawer() {
   const [editBody, setEditBody] = useState("");
 
   const [rules, setRules] = useState<GovernanceRules>(activeNation.governance);
+  const [electionCycleInput, setElectionCycleInput] = useState(
+    String(activeNation.governance.electionCycleDays)
+  );
 
   useEffect(() => {
     setRules(activeNation.governance);
+    setElectionCycleInput(String(activeNation.governance.electionCycleDays));
   }, [activeNation.id, activeNation.governance]);
 
   const handleAddArticle = (e: React.FormEvent) => {
@@ -44,7 +48,14 @@ export function LibraryDrawer() {
 
   const handleSaveRules = (e: React.FormEvent) => {
     e.preventDefault();
-    updateGovernanceRules(rules);
+    const clampedCycle = Math.min(
+      365,
+      Math.max(7, Number(electionCycleInput) || activeNation.governance.electionCycleDays)
+    );
+    const nextRules = { ...rules, electionCycleDays: clampedCycle };
+    setRules(nextRules);
+    setElectionCycleInput(String(clampedCycle));
+    updateGovernanceRules(nextRules);
   };
 
   return (
@@ -307,13 +318,8 @@ export function LibraryDrawer() {
                   type="number"
                   min={7}
                   max={365}
-                  value={rules.electionCycleDays}
-                  onChange={(e) =>
-                    setRules({
-                      ...rules,
-                      electionCycleDays: Math.max(7, Number(e.target.value)),
-                    })
-                  }
+                  value={electionCycleInput}
+                  onChange={(e) => setElectionCycleInput(e.target.value)}
                   className="font-mono-num mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
                 />
               </div>

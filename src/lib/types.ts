@@ -44,6 +44,7 @@ export interface LeadershipRole {
 
 export interface Citizen {
   id: string;
+  userId?: string;
   name: string;
   handle: string;
   avatarColor: string;
